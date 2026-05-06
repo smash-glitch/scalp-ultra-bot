@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>SCALP·ULTRA | EMA CROSS — BINANCE 1M</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#020508; --bg2:#040a10; --blue:#00aaff; --green:#00ff9d; --red:#ff3355; --amber:#ffaa00; --purple:#cc44ff; }
+  body { background:var(--bg); color:var(--blue); font-family:'Share Tech Mono',monospace; font-size:11px; padding:15px; margin:0; }
+  .panel { background:var(--bg2); border:1px solid #00aaff44; padding:15px; margin-bottom:10px; border-radius:4px; }
+  .conn-panel { border-color:#ffaa0044; }
+  .conn-grid { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; }
+  .conn-status-row { display:flex; align-items:center; gap:20px; margin-top:10px; font-size:10px; flex-wrap:wrap; }
+  .conn-badge { font-size:12px; font-weight:bold; letter-spacing:1px; }
+  .btn-connect { background:var(--amber); color:#000; border:none; padding:8px 16px; cursor:pointer; font-weight:bold; font-family:inherit; }
+  .btn-disconnect { background:#330000; color:var(--red); border:1px solid var(--red); padding:8px 16px; cursor:pointer; font-weight:bold; font-family:inherit; }
+  .control-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:10px; }
+  .input-group { display:flex; flex-direction:column; }
+  .input-group label { font-size:9px; color:var(--amber); margin-bottom:3px; text-transform:uppercase; }
+  input { background:#000; border:1px solid var(--blue); color:var(--green); padding:5px; font-family:inherit; width:100%; box-sizing:border-box; }
+  .stats-bar { display:flex; justify-content:space-between; font-size:13px; font-weight:bold; border-bottom:1px solid #333; padding-bottom:10px; margin-bottom:10px; flex-wrap:wrap; gap:8px; }
+  .win { color:var(--green); } .loss { color:var(--red); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; border-bottom:1px solid #00aaff44; padding:8px; color:var(--amber); font-size:10px; }
+  td { padding:6px 8px; border-bottom:1px solid #00aaff11; font-size:10px; }
+  #log-container { height:220px; overflow-y:auto; background:#000; padding:10px; font-size:10px; color:#888; border:1px solid #222; }
+  button { background:var(--blue); color:#000; border:none; padding:8px; cursor:pointer; font-weight:bold; margin-top:10px; width:100%; font-family:inherit; }
+  .scan-bar { display:flex; align-items:center; gap:12px; font-size:10px; color:#555; margin-top:6px; flex-wrap:wrap; }
+  .scan-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 0.5s infinite; flex-shrink:0; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.1} }
+  .badge { background:#001a00; border:1px solid #00ff9d44; color:var(--green); font-size:9px; padding:2px 6px; border-radius:2px; }
+  .signal-bull { color:var(--green); font-weight:bold; }
+  .signal-bear { color:var(--red); font-weight:bold; }
+  .section-title { color:var(--amber); font-size:10px; margin-bottom:8px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+
+<!-- PANEL DE CONEXIÓN -->
+<div class="panel conn-panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <span style="color:var(--amber); font-size:13px; letter-spacing:2px;">⚡ SCALP·ULTRA</span>
+    <span class="badge">BINANCE FUTURES 1M — ELLIOTT WAVE IMPULSE + FIBO TARGETS</span>
+  </div>
+  <div class="conn-grid">
+    <div class="input-group"><label>API Key</label><input type="text" id="api-key" placeholder="API Key..."></div>
+    <div class="input-group"><label>API Secret</label><input type="password" id="api-secret" placeholder="••••••••"></div>
+    <div style="display:flex; gap:6px; align-items:flex-end;">
+      <button class="btn-connect" onclick="connectBinance()">CONECTAR</button>
+      <button class="btn-disconnect" onclick="disconnectBinance()">✕</button>
+    </div>
+  </div>
+  <div class="conn-status-row">
+    <div class="conn-badge" id="conn-status" style="color:var(--green);">◉ PAPER TRADING MODE</div>
+    <div style="color:var(--purple);">PING: <span id="clock-diff">—</span></div>
+    <div style="color:#555; font-size:9px;">Servidor: <span id="server-time-disp">—</span></div>
+  </div>
+</div>
+
+<!-- PANEL DE CONTROL -->
+<div class="panel">
+  <div class="section-title">📊 PANEL DE CONTROL | ELLIOTT WAVE IMPULSE — FIBO TP/SL</div>
+  <div class="stats-bar">
+    <div>BALANCE: $<span id="bal-val">0.00</span></div>
+    <div>WINS: <span id="wins-count" class="win">0</span> | LOSSES: <span id="losses-count" class="loss">0</span></div>
+    <div>TOTAL P/L: <span id="pl-total">+0.00</span></div>
+    <div style="color:#555; font-size:10px;">SCANS: <span id="scan-count" style="color:var(--blue);">0</span></div>
+  </div>
+
+  <div class="control-grid">
+    <div class="input-group"><label>Balance Inicial ($)</label><input type="number" id="in-balance" value="100"></div>
+    <div class="input-group"><label>USDT por Trade</label><input type="number" id="in-usdt" value="10"></div>
+    <div class="input-group"><label>Apalancamiento</label><input type="number" id="in-lev" value="10"></div>
+    <div class="input-group"><label>ZigZag Length</label><input type="number" id="in-zz" value="10" step="1" min="2"></div>
+    <div class="input-group"><label>Error % (retroceso)</label><input type="number" id="in-err" value="5" step="1" min="1" max="20"></div>
+    <div class="input-group"><label>Entry % W2</label><input type="number" id="in-entry-pct" value="30" step="5" min="5" max="100"></div>
+    <div class="input-group"><label>Max Trades Activos</label><input type="number" id="in-max" value="8"></div>
+    <div class="input-group"><label>Velocidad Scan (ms)</label><input type="number" id="in-scan-speed" value="300" step="50" min="100"></div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+    <button onclick="applyOnly()" style="background:var(--green); color:#000;">ACTUALIZAR CONFIG</button>
+    <button onclick="applySettings()" style="background:var(--red); color:#fff;">RESETEAR TODO</button>
+  </div>
+
+  <div class="scan-bar">
+    <div class="scan-dot" id="scan-dot" style="display:none"></div>
+    <span id="scan-label">Iniciando escáner...</span>
+  </div>
+</div>
+
+<!-- TABLA DE POSICIONES -->
+<div class="panel">
+  <h3 style="margin:0 0 8px 0; font-size:11px;">POSICIONES ACTIVAS (<span id="active-count">0</span>)</h3>
+  <table>
+    <thead>
+      <tr><th>PAR</th><th>LADO</th><th>ENTRY</th><th>TP</th><th>SL</th><th>PNL</th><th>CERRAR</th></tr>
+    </thead>
+    <tbody id="trades-body"></tbody>
+  </table>
+</div>
+
+<!-- LOG -->
+<div class="panel" style="padding:5px;"><div id="log-container"></div></div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// CONSTANTES
+// ─────────────────────────────────────────────────────────────
+const COMMISSION_RATE = 0.0004;
+const BASE_URL = 'https://fapi.binance.com';
+
+// ─────────────────────────────────────────────────────────────
+// ESTADO GLOBAL
+// ─────────────────────────────────────────────────────────────
+var S = {
+  balance: 0, initialBal: 0, active: {}, pairs: [], allPairs: [], scanIdx: 0,
+  wins: 0, losses: 0, config: {}, lastSignal: {},
+  apiKey: '', apiSecret: '',
+  timeDiff: 0, connected: false,
+  filters: {}, slCooldown: {},
+  closing: new Set(),
+  totalScans: 0
+};
+
+// ─────────────────────────────────────────────────────────────
+// UTILIDADES DE PRECISIÓN
+// ─────────────────────────────────────────────────────────────
+function getPrec(step) {
+  const s = parseFloat(step).toString();
+  const dot = s.indexOf('.');
+  return dot === -1 ? 0 : s.length - dot - 1;
+}
+
+function floorToStep(value, step) {
+  const prec = getPrec(step);
+  const factor = Math.pow(10, prec);
+  return Math.floor(value * factor) / factor;
+}
+
+function roundToTick(value, tick) {
+  const prec = getPrec(tick);
+  return parseFloat(value.toFixed(prec));
+}
+
+// ─────────────────────────────────────────────────────────────
+// ZIGZAG
+// ─────────────────────────────────────────────────────────────
+function calcZigzag(klines, length) {
+  const n = klines.length;
+  const highs  = klines.map(k => parseFloat(k[2]));
+  const lows   = klines.map(k => parseFloat(k[3]));
+  const times  = klines.map(k => k[0]);
+
+  // Detectar pivotes con ventana [i-length .. i+length]
+  const pivots = []; // {type:'H'|'L', price, idx}
+  for (let i = length; i < n - length; i++) {
+    let isH = true, isL = true;
+    for (let j = i - length; j <= i + length; j++) {
+      if (j === i) continue;
+      if (highs[j] >= highs[i]) isH = false;
+      if (lows[j]  <= lows[i])  isL = false;
+    }
+    if (isH) pivots.push({ type:'H', price: highs[i], idx: i });
+    if (isL) pivots.push({ type:'L', price: lows[i],  idx: i });
+  }
+
+  // Reducir: si hay dos consecutivos del mismo tipo, conservar el más extremo
+  const zz = [];
+  for (const pt of pivots) {
+    if (!zz.length) { zz.push(pt); continue; }
+    const last = zz[zz.length - 1];
+    if (pt.type === last.type) {
+      if (pt.type === 'H' && pt.price > last.price) zz[zz.length-1] = pt;
+      if (pt.type === 'L' && pt.price < last.price) zz[zz.length-1] = pt;
+    } else {
+      zz.push(pt);
+    }
+  }
+  return zz;
+}
+
+// ─────────────────────────────────────────────────────────────
+// SEÑAL ELLIOTT WAVE IMPULSE — P0-P1-P2
+// TP  = entry + dir × 1.618 × W2  (Target 1, primer nivel fibo)
+// SL  = P0                         (primer nivel / stop)
+// ─────────────────────────────────────────────────────────────
+function detectScalp(symbol, klines) {
+  if (klines.length < 30) return null;
+
+  const zzLen     = S.config.zzLen    || 10;
+  const errPct    = S.config.errPct   || 5;
+  const entryPct  = S.config.entryPct || 30;
+
+  const err_min   = (100 - errPct) / 100;
+  const err_max   = (100 + errPct) / 100;
+  const entryFrac = entryPct / 100;
+
+  const zz = calcZigzag(klines, zzLen);
+  if (zz.length < 3) return null;
+
+  // Usar las 3 últimas velas confirmadas (excluir la última en curso)
+  // Pine: waitForConfirmation=true → start=1, índice más reciente con offset
+  const pts = zz.slice(-10);
+  const m   = pts.length;
+
+  let match = null;
+  // Buscar desde el pivote más reciente hacia atrás (como Pine)
+  for (let k = m - 3; k >= 0; k--) {
+    const P0 = pts[k], P1 = pts[k+1], P2 = pts[k+2];
+
+    // ── LONG: L-H-L
+    if (P0.type === 'L' && P1.type === 'H' && P2.type === 'L') {
+      const W1 = P1.price - P0.price;
+      const W2 = P1.price - P2.price;
+      if (W1 <= 0 || W2 <= 0) continue;
+      if (P2.price <= P0.price) continue; // P2 no debe romper P0
+      if (W2 >= W1) continue;             // retroceso debe ser menor a impulso
+      const r2 = W2 / W1;
+      const ratioOk = [0.50, 0.618, 0.764, 0.854].some(
+        fib => r2 > fib * err_min && r2 < fib * err_max
+      );
+      if (!ratioOk) continue;
+      match = { dir: 1, P0, P1, P2, W1, W2 };
+      break;
+    }
+
+    // ── SHORT: H-L-H
+    if (P0.type === 'H' && P1.type === 'L' && P2.type === 'H') {
+      const W1 = P0.price - P1.price;
+      const W2 = P2.price - P1.price;
+      if (W1 <= 0 || W2 <= 0) continue;
+      if (P2.price >= P0.price) continue;
+      if (W2 >= W1) continue;
+      const r2 = W2 / W1;
+      const ratioOk = [0.50, 0.618, 0.764, 0.854].some(
+        fib => r2 > fib * err_min && r2 < fib * err_max
+      );
+      if (!ratioOk) continue;
+      match = { dir: -1, P0, P1, P2, W1, W2 };
+      break;
+    }
+  }
+
+  if (!match) return null;
+
+  // Filtro de señal duplicada: ignorar si ya operamos este P2
+  const fp = `${symbol}_${match.P2.idx}_${match.dir}`;
+  if (S.lastSignal[symbol] === fp) return null;
+
+  const { dir, P0, P1, P2, W2 } = match;
+
+  // Precio actual (última vela en curso)
+  const entry = parseFloat(klines[klines.length - 1][4]);
+
+  // Nivel de confirmación de entrada (Pine: entry = P2 + dir×entryFrac×W2)
+  const confirmLevel = P2.price + dir * entryFrac * W2;
+
+  // Verificar que el precio actual confirmó el rebote
+  if (dir ===  1 && entry < confirmLevel) return null;
+  if (dir === -1 && entry > confirmLevel) return null;
+
+  // Invalidación: precio rompió P0
+  if (dir ===  1 && entry < P0.price) return null;
+  if (dir === -1 && entry > P0.price) return null;
+
+  // TP = Target 1 (primer nivel fibo 1.618) — desde P2
+  const tp = P2.price + dir * 1.618 * W2;
+  // SL = P0 (primer nivel / origen del impulso)
+  const sl = P0.price;
+
+  // Validar que TP y SL tienen sentido
+  if (dir ===  1 && (tp <= entry || sl >= entry)) return null;
+  if (dir === -1 && (tp >= entry || sl <= entry)) return null;
+
+  const side = dir === 1 ? 'LONG' : 'SHORT';
+
+  S.lastSignal[symbol] = fp;
+
+  addLog(`⚡ [EW ${side}] ${symbol} | P0:${P0.price.toFixed(4)} P1:${P1.price.toFixed(4)} P2:${P2.price.toFixed(4)} | W2:${W2.toFixed(4)} | TP(1.618):${tp.toFixed(4)} SL(P0):${sl.toFixed(4)}`);
+
+  return {
+    side, entry, tp, sl,
+    qty: (S.config.usdt * S.config.lev) / entry
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// FIRMA HMAC
+// ─────────────────────────────────────────────────────────────
+async function hmacSHA256(secret, msg) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name:'HMAC', hash:'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
+  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function signedReq(path, method, params = {}) {
+  params.timestamp = Date.now() + S.timeDiff;
+  params.recvWindow = 5000;
+  const qs = Object.entries(params).map(([k,v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  const sig = await hmacSHA256(S.apiSecret, qs);
+  const fullQs = qs + '&signature=' + sig;
+  const url = `${BASE_URL}${path}${method==='GET'?'?'+fullQs:''}`;
+  const opt = { method, headers: {'X-MBX-APIKEY': S.apiKey} };
+  if (method === 'POST') {
+    opt.body = fullQs;
+    opt.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  }
+  if (method === 'DELETE') {
+    opt.body = fullQs;
+    opt.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  }
+  const res = await fetch(url, opt);
+  const json = await res.json();
+  if (json.code && json.code < 0) throw new Error(`Binance [${json.code}]: ${json.msg}`);
+  return json;
+}
+
+// ─────────────────────────────────────────────────────────────
+// CONEXIÓN
+// ─────────────────────────────────────────────────────────────
+async function connectBinance() {
+  S.apiKey    = document.getElementById('api-key').value.trim();
+  S.apiSecret = document.getElementById('api-secret').value.trim();
+  if (!S.apiKey || !S.apiSecret) { addLog('⚠️ Ingresá API Key y Secret.'); return; }
+  try {
+    addLog('🔄 Sincronizando reloj con Binance...');
+    const t0 = Date.now();
+    const timeRes = await fetch(`${BASE_URL}/fapi/v1/time`).then(r => r.json());
+    const t1 = Date.now();
+    const latency = Math.round((t1 - t0) / 2);
+    S.timeDiff = timeRes.serverTime - t1 + latency;
+    document.getElementById('clock-diff').textContent = latency + ' ms';
+    document.getElementById('server-time-disp').textContent = new Date(timeRes.serverTime).toLocaleTimeString();
+    addLog(`⏱️ Reloj sincronizado — offset: ${S.timeDiff}ms | latencia: ${latency}ms`);
+
+    const acc = await signedReq('/fapi/v2/account', 'GET', {});
+    if (!acc.canTrade) { addLog('❌ La cuenta no tiene permiso de trading.'); return; }
+
+    const usdtAsset = (acc.assets || []).find(a => a.asset === 'USDT');
+    if (usdtAsset) addLog(`💰 Balance USDT Futures: $${parseFloat(usdtAsset.availableBalance).toFixed(2)}`);
+
+    S.connected = true;
+    document.getElementById('conn-status').textContent = '🔴 LIVE BINANCE';
+    document.getElementById('conn-status').style.color = 'var(--amber)';
+    addLog('✅ Conexión exitosa. Scalping REAL activado.');
+  } catch (e) {
+    addLog(`❌ Error de conexión: ${e.message}`);
+    S.connected = false;
+  }
+}
+
+function disconnectBinance() {
+  S.connected = false;
+  document.getElementById('conn-status').textContent = '◉ PAPER TRADING MODE';
+  document.getElementById('conn-status').style.color = 'var(--green)';
+  addLog('🔌 Desconectado. Modo paper.');
+}
+
+// ─────────────────────────────────────────────────────────────
+// CANCELAR ÓRDENES + CIERRE MERCADO
+// ─────────────────────────────────────────────────────────────
+async function cancelAllOrders(symbol) {
+  try {
+    await signedReq('/fapi/v1/allOpenOrders', 'DELETE', { symbol });
+  } catch (_) {}
+}
+
+async function closePositionMarket(symbol, side, qty) {
+  const closeSide = side === 'LONG' ? 'SELL' : 'BUY';
+  const f = S.filters[symbol];
+  const qStr = qty.toFixed(getPrec(f.step));
+  try {
+    const order = await signedReq('/fapi/v1/order', 'POST', {
+      symbol, side: closeSide, type: 'MARKET', quantity: qStr, reduceOnly: 'true'
+    });
+    addLog(`📤 Cierre mercado ${symbol} ${closeSide} qty:${qStr}`);
+    return order;
+  } catch (e) {
+    addLog(`❌ Error cierre ${symbol}: ${e.message}`);
+    return null;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// APERTURA DE POSICIÓN LIVE
+// ─────────────────────────────────────────────────────────────
+async function openLivePosition(symbol, res, qStr, tpStr, slStr) {
+  try {
+    try { await signedReq('/fapi/v1/positionSide/dual', 'POST', { dualSidePosition: 'false' }); } catch (_) {}
+    await signedReq('/fapi/v1/leverage', 'POST', { symbol, leverage: S.config.lev });
+    await cancelAllOrders(symbol);
+
+    const orderSide = res.side === 'LONG' ? 'BUY' : 'SELL';
+    const entryOrder = await signedReq('/fapi/v1/order', 'POST', {
+      symbol, side: orderSide, type: 'MARKET', quantity: qStr
+    });
+    if (!entryOrder.orderId) { addLog(`❌ Fallo apertura ${symbol}`); return false; }
+
+    let execPrice = res.entry;
+    try {
+      await new Promise(r => setTimeout(r, 200));
+      const filled = await signedReq('/fapi/v1/order', 'GET', { symbol, orderId: entryOrder.orderId });
+      if (filled.avgPrice && parseFloat(filled.avgPrice) > 0) {
+        execPrice = parseFloat(filled.avgPrice);
+      }
+    } catch (_) {}
+
+    addLog(`🚀 [LIVE] ${res.side} ${symbol} | exec:${execPrice} | orderId:${entryOrder.orderId}`);
+
+    const sideClose = res.side === 'LONG' ? 'SELL' : 'BUY';
+
+    try {
+      const tpOrder = await signedReq('/fapi/v1/order', 'POST', {
+        symbol, side: sideClose, type: 'TAKE_PROFIT_MARKET',
+        stopPrice: tpStr, closePosition: 'true', timeInForce: 'GTC', workingType: 'MARK_PRICE'
+      });
+      addLog(`🎯 TP: ${tpStr} — orderId:${tpOrder.orderId}`);
+      S.active[symbol]._tpOrderId = tpOrder.orderId;
+    } catch (e) { addLog(`⚠️ TP no colocado ${symbol}: ${e.message}`); }
+
+    try {
+      const slOrder = await signedReq('/fapi/v1/order', 'POST', {
+        symbol, side: sideClose, type: 'STOP_MARKET',
+        stopPrice: slStr, closePosition: 'true', timeInForce: 'GTC', workingType: 'MARK_PRICE'
+      });
+      addLog(`🛑 SL: ${slStr} — orderId:${slOrder.orderId}`);
+      S.active[symbol]._slOrderId = slOrder.orderId;
+    } catch (e) { addLog(`⚠️ SL no colocado ${symbol}: ${e.message}`); }
+
+    S.active[symbol].execPrice = execPrice;
+    return true;
+  } catch (e) {
+    addLog(`❌ Error apertura ${symbol}: ${e.message}`);
+    return false;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// CONFIGURACIÓN
+// ─────────────────────────────────────────────────────────────
+function readConfig() {
+  return {
+    usdt:      parseFloat(document.getElementById('in-usdt').value)       || 10,
+    lev:       parseInt(document.getElementById('in-lev').value)          || 10,
+    zzLen:     parseInt(document.getElementById('in-zz').value)           || 10,
+    errPct:    parseFloat(document.getElementById('in-err').value)        || 5,
+    entryPct:  parseFloat(document.getElementById('in-entry-pct').value)  || 30,
+    maxTrades: parseInt(document.getElementById('in-max').value)          || 8,
+  };
+}
+
+function applySettings() {
+  const prevLev = S.config.lev;
+  S.config = readConfig();
+  if (S.config.lev !== prevLev && S.allPairs.length > 0) filterPairsByLeverage();
+  S.balance    = parseFloat(document.getElementById('in-balance').value) || 100;
+  S.initialBal = S.balance;
+  S.active = {}; S.wins = 0; S.losses = 0; S.lastSignal = {};
+  addLog('🔄 Sistema Scalping Reiniciado.');
+  updateUI();
+}
+
+function applyOnly() {
+  const prevLev = S.config.lev;
+  S.config = readConfig();
+  if (S.config.lev !== prevLev && S.allPairs.length > 0) filterPairsByLeverage();
+  addLog(`✅ Config actualizada — ZZ:${S.config.zzLen} Err:${S.config.errPct}% Entry:${S.config.entryPct}% TP=Fib1.618 SL=P0`);
+}
+
+// ─────────────────────────────────────────────────────────────
+// MONITOR — markPrice + cierre automático
+// ─────────────────────────────────────────────────────────────
+async function monitor() {
+  for (let sym of Object.keys(S.active)) {
+    const t = S.active[sym];
+    try {
+      const mdRes = await fetch(`${BASE_URL}/fapi/v1/premiumIndex?symbol=${sym}`).then(r => r.json());
+      const curr  = parseFloat(mdRes.markPrice);
+      t.mark = curr;
+
+      let closed = false, win = false;
+      if (t.side === 'LONG') {
+        if (curr >= t.tp) { closed = true; win = true; }
+        else if (curr <= t.sl) { closed = true; win = false; }
+      } else {
+        if (curr <= t.tp) { closed = true; win = true; }
+        else if (curr >= t.sl) { closed = true; win = false; }
+      }
+
+      if (closed) {
+        if (S.closing.has(sym)) continue;
+        S.closing.add(sym);
+
+        if (S.connected) {
+          await cancelAllOrders(sym);
+          let posAmt = 0;
+          try {
+            const positions = await signedReq('/fapi/v2/positionRisk', 'GET', { symbol: sym });
+            posAmt = Math.abs(parseFloat((positions[0] || {}).positionAmt || '0'));
+          } catch (_) {}
+          if (posAmt > 0) await closePositionMarket(sym, t.side, t.qty);
+          else addLog(`ℹ️ ${sym} cerrado por Binance (TP/SL exchange).`);
+        }
+
+        const sideMult = t.side === 'LONG' ? 1 : -1;
+        const grossPnl = (curr - (t.execPrice || t.entry)) * t.qty * sideMult;
+        const fees     = (t.qty * t.entry * COMMISSION_RATE) + (t.qty * curr * COMMISSION_RATE);
+        const netPnl   = grossPnl - fees;
+        S.balance += netPnl;
+
+        if (win) {
+          S.wins++;
+          addLog(`✅ TP ${sym} | Mark:${curr.toFixed(5)} | Net: $${netPnl.toFixed(4)}`);
+        } else {
+          S.losses++;
+          addLog(`❌ SL ${sym} | Mark:${curr.toFixed(5)} | Net: $${netPnl.toFixed(4)}`);
+        }
+        delete S.active[sym];
+        S.closing.delete(sym);
+      }
+    } catch (e) {
+      addLog(`⚠️ Monitor error ${sym}: ${e.message}`);
+    }
+  }
+  updateUI();
+}
+
+// ─────────────────────────────────────────────────────────────
+// ESCANEO DE PAR
+// ─────────────────────────────────────────────────────────────
+async function scanPair(symbol) {
+  if (Object.keys(S.active).length >= S.config.maxTrades) return;
+  if (S.active[symbol]) return;
+
+  S.totalScans++;
+  document.getElementById('scan-count').textContent = S.totalScans;
+
+  try {
+    // Traer 100 velas 1m (suficiente para ZigZag length 10 + historia P0-P1-P2)
+    const k = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=1m&limit=100`).then(r => r.json());
+    const res = detectScalp(symbol, k);
+    if (!res) return;
+
+    const f = S.filters[symbol];
+    if (!f) return;
+    if (f.maxLev < S.config.lev) return;
+
+    const rawQty  = (S.config.usdt * S.config.lev) / res.entry;
+    const realQty = floorToStep(rawQty, f.step);
+    const qPrec   = getPrec(f.step);
+    const qStr    = realQty.toFixed(qPrec);
+
+    if (realQty < f.minQty) {
+      addLog(`⚠️ [SKIP] ${symbol} qty ${realQty} < minQty ${f.minQty}`);
+      return;
+    }
+    if (realQty * res.entry < f.minNotional) {
+      addLog(`⚠️ [SKIP] ${symbol} notional bajo`);
+      return;
+    }
+
+    const pPrec = getPrec(f.tick);
+    const tpStr = roundToTick(res.tp, f.tick).toFixed(pPrec);
+    const slStr = roundToTick(res.sl, f.tick).toFixed(pPrec);
+
+    S.active[symbol] = {
+      ...res, qty: realQty,
+      mark: res.entry, openPrice: res.entry,
+      execPrice: null,
+      _tpOrderId: null, _slOrderId: null
+    };
+
+    if (S.connected) {
+      const ok = await openLivePosition(symbol, res, qStr, tpStr, slStr);
+      if (!ok) { delete S.active[symbol]; return; }
+    } else {
+      S.active[symbol].execPrice = res.entry;
+      addLog(`📄 [PAPER] ${res.side} ${symbol} | entry:${res.entry.toFixed(pPrec)} tp:${tpStr} sl:${slStr} qty:${qStr}`);
+    }
+
+    updateUI();
+  } catch (e) {
+    addLog(`⚠️ Error scan ${symbol}: ${e.message}`);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// CIERRE MANUAL
+// ─────────────────────────────────────────────────────────────
+async function manualClose(symbol) {
+  const t = S.active[symbol];
+  if (!t) return;
+  addLog(`🖱️ Cierre manual: ${symbol}`);
+  if (S.connected) {
+    await cancelAllOrders(symbol);
+    await closePositionMarket(symbol, t.side, t.qty);
+  }
+  const f = S.filters[symbol];
+  const pPrec = f ? getPrec(f.tick) : 5;
+  const sideMult = t.side === 'LONG' ? 1 : -1;
+  const grossPnl = (t.mark - (t.execPrice || t.entry)) * t.qty * sideMult;
+  const fees = (t.qty * t.entry * COMMISSION_RATE) + (t.qty * t.mark * COMMISSION_RATE);
+  const netPnl = grossPnl - fees;
+  S.balance += netPnl;
+  if (netPnl >= 0) S.wins++; else S.losses++;
+  addLog(`🖱️ Cerrado manual ${symbol} | PNL: $${netPnl.toFixed(4)}`);
+  delete S.active[symbol];
+  updateUI();
+}
+
+// ─────────────────────────────────────────────────────────────
+// UI
+// ─────────────────────────────────────────────────────────────
+function updateUI() {
+  document.getElementById('bal-val').textContent = S.balance.toFixed(2);
+  const pl = S.balance - S.initialBal;
+  const plEl = document.getElementById('pl-total');
+  plEl.textContent = (pl >= 0 ? '+' : '') + pl.toFixed(4);
+  plEl.className = pl >= 0 ? 'win' : 'loss';
+  document.getElementById('wins-count').textContent = S.wins;
+  document.getElementById('losses-count').textContent = S.losses;
+  document.getElementById('active-count').textContent = Object.keys(S.active).length;
+
+  let html = '';
+  for (let s in S.active) {
+    const t = S.active[s];
+    const refEntry = t.execPrice || t.entry;
+    const currentPnl = (t.side === 'LONG' ? (t.mark - refEntry) : (refEntry - t.mark)) * t.qty;
+    const f = S.filters[s];
+    const pPrec = f ? getPrec(f.tick) : 5;
+    html += `<tr>
+      <td>${s}</td>
+      <td class="${t.side === 'LONG' ? 'win' : 'loss'}">${t.side}</td>
+      <td>${refEntry.toFixed(pPrec)}</td>
+      <td style="color:var(--green)">${t.tp.toFixed(pPrec)}</td>
+      <td style="color:var(--red)">${t.sl.toFixed(pPrec)}</td>
+      <td class="${currentPnl >= 0 ? 'win' : 'loss'}">$${currentPnl.toFixed(4)}</td>
+      <td><button onclick="manualClose('${s}')" style="width:auto;padding:2px 8px;margin:0;background:var(--red);color:#fff;font-size:9px;">✕</button></td>
+    </tr>`;
+  }
+  document.getElementById('trades-body').innerHTML = html;
+}
+
+// ─────────────────────────────────────────────────────────────
+// LOG
+// ─────────────────────────────────────────────────────────────
+function addLog(m) {
+  const c = document.getElementById('log-container');
+  c.innerHTML = `<div>[${new Date().toLocaleTimeString()}] ${m}</div>` + c.innerHTML;
+  while (c.children.length > 300) c.removeChild(c.lastChild);
+}
+
+// ─────────────────────────────────────────────────────────────
+// FILTRO POR LEVERAGE
+// ─────────────────────────────────────────────────────────────
+function filterPairsByLeverage() {
+  const reqLev = S.config.lev || 1;
+  S.pairs = S.allPairs.filter(sym => {
+    const f = S.filters[sym];
+    return f && f.maxLev >= reqLev;
+  });
+  S.scanIdx = 0;
+  addLog(`🔀 Filtro ×${reqLev} — ${S.pairs.length} pares disponibles (de ${S.allPairs.length})`);
+}
+
+// ─────────────────────────────────────────────────────────────
+// CARGA DE PARES
+// ─────────────────────────────────────────────────────────────
+async function loadPairs() {
+  try {
+    const [info, levInfo] = await Promise.all([
+      fetch(`${BASE_URL}/fapi/v1/exchangeInfo`).then(r => r.json()),
+      fetch(`${BASE_URL}/fapi/v1/leverageBracket`).then(r => r.json())
+    ]);
+    const maxLevMap = {};
+    for (const item of (Array.isArray(levInfo) ? levInfo : [])) {
+      if (item.symbol && item.brackets && item.brackets.length > 0) {
+        maxLevMap[item.symbol] = item.brackets[0].initialLeverage;
+      }
+    }
+    S.allPairs = [];
+    for (const sym of info.symbols) {
+      if (!sym.symbol.endsWith('USDT') || sym.status !== 'TRADING') continue;
+      const lot    = sym.filters.find(f => f.filterType === 'LOT_SIZE');
+      const prc    = sym.filters.find(f => f.filterType === 'PRICE_FILTER');
+      const minNot = sym.filters.find(f => f.filterType === 'MIN_NOTIONAL');
+      if (!lot || !prc) continue;
+      S.filters[sym.symbol] = {
+        step:        lot.stepSize,
+        minQty:      parseFloat(lot.minQty),
+        tick:        prc.tickSize,
+        minNotional: minNot ? parseFloat(minNot.notional || minNot.minNotional || '5') : 5,
+        maxLev:      maxLevMap[sym.symbol] || 20
+      };
+      S.allPairs.push(sym.symbol);
+    }
+    addLog(`✅ Exchange info cargada — ${S.allPairs.length} pares USDT.`);
+    filterPairsByLeverage();
+  } catch (e) {
+    addLog(`❌ Error cargando pares: ${e.message}`);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// INICIO
+// ─────────────────────────────────────────────────────────────
+applySettings();
+loadPairs().then(() => {
+  document.getElementById('scan-dot').style.display = 'block';
+
+  function startScanInterval() {
+    if (window._scanInterval) clearInterval(window._scanInterval);
+    const ms = Math.max(100, parseInt(document.getElementById('in-scan-speed').value) || 300);
+    window._scanInterval = setInterval(() => {
+      if (S.pairs.length > 0) {
+        const sym = S.pairs[S.scanIdx % S.pairs.length];
+        document.getElementById('scan-label').textContent =
+          `⚡ Escaneando [1m]: ${sym}… (${S.pairs.length} pares ×${S.config.lev} | ${Object.keys(S.active).length}/${S.config.maxTrades} activos)`;
+        scanPair(sym);
+        S.scanIdx++;
+      }
+    }, ms);
+  }
+
+  document.getElementById('in-scan-speed').addEventListener('change', () => {
+    startScanInterval();
+    addLog(`⚡ Velocidad scan: ${document.getElementById('in-scan-speed').value}ms`);
+  });
+
+  startScanInterval();
+
+  // Monitor cada 1 segundo (más rápido que umbral)
+  setInterval(monitor, 1000);
+
+  // Re-sincronización de reloj
+  setInterval(async () => {
+    try {
+      const t0  = Date.now();
+      const tr  = await fetch(`${BASE_URL}/fapi/v1/time`).then(r => r.json());
+      const lat = Math.round((Date.now() - t0) / 2);
+      S.timeDiff = tr.serverTime - Date.now() + lat;
+      document.getElementById('clock-diff').textContent = lat + ' ms';
+      document.getElementById('server-time-disp').textContent = new Date(tr.serverTime).toLocaleTimeString();
+    } catch (_) {}
+  }, 5 * 60 * 1000);
+});
+</script>
+</body>
+</html>
